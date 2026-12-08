@@ -1,0 +1,119 @@
+{% extends "layout/page_without_tabs.html.twig" %}
+{% import '@painelmanutencao/parts.html.twig' as parts %}
+
+{% set title = 'Painel de Manutenção' %}
+{% set menu = ['helpdesk', 'GlpiPlugin\\Painelmanutencao\\Menu'] %}
+{% set container_size = 'fluid' %}
+
+{% block content_title %}{{ title }}{% endblock %}
+
+{% block content_body %}
+    {% set base = path('/plugins/painelmanutencao/') %}
+    {% set filters = period.query|merge(itemtype ? {tipo: itemtype} : {})|merge(chosen ? {equipamentos: chosen} : {}) %}
+    {{ parts.assets() }}
+    <div class="pm">
+        <form method="get" action="{{ base }}" class="pm-filters">
+            {{ parts.period_fields(period, presets) }}
+            <div>
+                <label class="form-label" for="pm-tipo">Tipo</label>
+                <select id="pm-tipo" name="tipo" class="form-select">
+                    <option value="">Todos</option>
+                    {% for key, label in types %}<option value="{{ key }}" {{ key == itemtype ? 'selected' }}>{{ label }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="pm-wide">
+                <label class="form-label" for="dropdown_equipamentos_pm">Equipamentos (vazio: todos)</label>
+                {{ call('Dropdown::showFromArray', ['equipamentos', options, {
+                    multiple: true, values: chosen, display: false, rand: '_pm', width: '100%',
+                }])|raw }}
+            </div>
+            {% if by_type %}<input type="hidden" name="ver" value="tipo">{% endif %}
+            <div class="pm-buttons">
+                <button type="submit" class="btn btn-primary"><i class="ti ti-filter me-1"></i>Filtrar</button>
+                {% if itemtype or chosen %}<a href="{{ base }}?{{ period.query|url_encode }}" class="btn btn-ghost-secondary">Limpar</a>{% endif %}
+                {% if can_config %}<a href="{{ path('/plugins/painelmanutencao/config') }}" class="btn btn-ghost-secondary"><i class="ti ti-settings me-1"></i>Configurar</a>{% endif %}
+            </div>
+        </form>
+
+        {% if not report.unlinked.isEmpty and not itemtype and not chosen %}
+            <div class="alert alert-info" role="status">
+                <div>
+                    Fora da conta, por não terem equipamento vinculado:
+                    {% if report.unlinked.planned %}{{ parts.n(report.unlinked.planned, 'preventiva', 'preventivas') }}{{ report.unlinked.corrective ? ' e ' }}{% endif %}{% if report.unlinked.corrective %}{{ parts.n(report.unlinked.corrective, 'corretiva', 'corretivas') }}{% endif %}.
+                    {% if report.unlinked.planned %}Vincule o equipamento na aba <strong>Itens</strong> do chamado recorrente.{% endif %}
+                </div>
+            </div>
+        {% endif %}
+
+        {% if report.total.isEmpty %}
+            <div class="card"><div class="card-body text-secondary">Nenhuma preventiva ou corretiva de equipamento neste período{{ itemtype or chosen ? ' com estes filtros' }}.</div></div>
+        {% else %}
+            {{ parts.tiles(report) }}
+            {{ parts.charts(report, period) }}
+
+            <section class="card">
+                <div class="card-header">
+                    <h2 class="card-title">{{ by_type ? 'Por tipo' : 'Por equipamento' }}</h2>
+                    <div class="card-actions btn-group" role="group" aria-label="Agrupar a tabela">
+                        <a class="btn btn-sm {{ by_type ? 'btn-outline-secondary' : 'btn-secondary' }}" {{ by_type ? '' : 'aria-current="true"' }} href="{{ base }}?{{ filters|url_encode }}">Equipamento</a>
+                        <a class="btn btn-sm {{ by_type ? 'btn-secondary' : 'btn-outline-secondary' }}" {{ by_type ? 'aria-current="true"' }} href="{{ base }}?{{ filters|merge({ver: 'tipo'})|url_encode }}">Tipo</a>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table card-table table-vcenter pm-numbers" data-pm-sort>
+                        <thead>
+                            <tr>
+                                {% for label in [by_type ? 'Tipo' : 'Equipamento', 'Planejadas', 'Executadas', 'Não executadas', 'Fora do prazo', 'Aderência', 'Corretivas'] %}
+                                    <th><button type="button">{{ label }}<i class="ti ti-arrows-sort" aria-hidden="true"></i></button></th>
+                                {% endfor %}
+                                <th class="pm-legend-head"><ul class="pm-legend"><li><i class="pm-preventive"></i>Preventivas</li><li><i class="pm-corrective"></i>Corretivas</li></ul></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in rows %}
+                                {% set t = row.tally %}
+                                {% set both = t.planned + t.corrective %}
+                                <tr>
+                                    <td data-sort="{{ row.name }}">
+                                        {% if row.key %}<a href="{{ path('/plugins/painelmanutencao/equipamento') }}?{{ {item: row.key}|merge(period.query)|url_encode }}">{{ row.name }}</a>
+                                        {% elseif by_type and row.itemtype %}<a href="{{ base }}?{{ period.query|merge({tipo: row.itemtype})|url_encode }}">{{ row.name }}</a>
+                                        {% else %}{{ row.name }}{% endif %}
+                                        {% if row.type %}<div class="small text-secondary">{{ row.type }}</div>{% endif %}
+                                    </td>
+                                    <td data-sort="{{ t.planned }}">{{ t.planned|formatted_integer }}</td>
+                                    <td data-sort="{{ t.executed }}">{{ t.executed|formatted_integer }}</td>
+                                    <td data-sort="{{ t.count('missed') }}">{{ t.count('missed')|formatted_integer }}</td>
+                                    <td data-sort="{{ t.count('late') }}">{{ t.count('late')|formatted_integer }}</td>
+                                    <td data-sort="{{ t.adherence ?? -1 }}" class="pm-adherence">
+                                        {% if t.adherence is null %}<span class="text-secondary" title="Nenhuma executada ou vencida">–</span>
+                                        {% else %}
+                                            <span title="Meta: {{ row.goal }}%"><i class="ti {{ t.adherence >= row.goal ? 'ti-circle-check pm-good' : 'ti-alert-triangle pm-bad' }}" role="img" aria-label="{{ t.adherence >= row.goal ? 'Na meta' : 'Abaixo da meta' }}"></i> {{ t.adherence }}%</span>
+                                            {{ parts.meter(t.adherence, row.goal) }}
+                                        {% endif %}
+                                    </td>
+                                    <td data-sort="{{ t.corrective }}">{{ t.corrective|formatted_integer }}</td>
+                                    <td><div class="pm-split" aria-hidden="true">
+                                        {% if t.planned %}<i class="pm-preventive" style="flex-grow: {{ t.planned }}"></i>{% endif %}
+                                        {% if t.corrective %}<i class="pm-corrective" style="flex-grow: {{ t.corrective }}"></i>{% endif %}
+                                    </div></td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% if total_rows > rows|length %}<div class="card-footer text-secondary">Aparecem os {{ rows|length }} piores resultados de {{ total_rows|formatted_integer }}. Use os filtros para ver os demais. Os indicadores e gráficos somam todos.</div>{% endif %}
+            </section>
+        {% endif %}
+
+        <details class="pm-help">
+            <summary>Como os números são calculados</summary>
+            <ul>
+                <li><strong>Preventiva</strong> é o chamado gerado por um chamado recorrente. <strong>Corretiva</strong> é {{ rules.onlyIncidents ? 'todo incidente aberto de outra forma' : 'todo chamado aberto de outra forma' }}.</li>
+                <li><strong>Planejadas</strong> inclui as que os recorrentes ativos ainda vão gerar até o fim do período.</li>
+                <li><strong>Prazo</strong> é o "tempo para solução" do chamado. Sem ele, valem os dias de tolerância após a data planejada: {{ rules.tolerance }}, salvo regra do tipo ou do equipamento.</li>
+                <li><strong>Aderência</strong> é a parte executada no prazo entre as já executadas ou vencidas.</li>
+                <li>Chamado com mais de um equipamento conta uma vez em cada um.</li>
+            </ul>
+        </details>
+    </div>
+{% endblock %}

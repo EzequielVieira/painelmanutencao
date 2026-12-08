@@ -1,0 +1,119 @@
+.pm {
+    --pm-blue: #257de0;
+    --pm-orange: #f47230;
+    --pm-yellow: #fbb315;
+    --pm-red: #dc3c3d;
+    --pm-green-ink: #006c10;
+    --pm-gray: #b9bec5;
+    --pm-line: #e7e7e7;
+    --pm-track: #cce3fd;
+    --pm-track-below: #f8d5d5;
+    --pm-surface: var(--tblr-card-bg, var(--tblr-bg-surface, #fff));
+    --pm-muted: var(--tblr-secondary, #666);
+
+    display: grid;
+    /* minmax: sem isso, tabela larga estica a página em vez de rolar. */
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+}
+
+[data-glpi-theme-dark="1"] .pm {
+    --pm-blue: #338ced;
+    --pm-orange: #e76624;
+    --pm-green-ink: #53c556;
+    --pm-gray: #6b7380;
+    --pm-line: rgb(255 255 255 / 12%);
+    --pm-track: #173a66;
+    --pm-track-below: #572526;
+}
+
+.pm [hidden] { display: none !important; }
+.pm .alert { margin: 0; }
+
+.pm-on_time, .pm-preventive { --c: var(--pm-blue); }
+.pm-late { --c: var(--pm-yellow); }
+.pm-missed { --c: var(--pm-red); }
+.pm-waiting { --c: var(--pm-gray); }
+.pm-corrective { --c: var(--pm-orange); }
+
+.pm-good { color: var(--pm-green-ink); }
+.pm-bad, .pm-ink-missed { color: var(--pm-red); }
+.pm-ink-on_time { color: var(--pm-blue); }
+.pm-ink-late { color: var(--pm-yellow); }
+.pm-ink-open, .pm-ink-planned, .pm-ink-corrective_open, .pm-ink-corrective_done { color: var(--pm-muted); }
+
+/* Filtros e formulários em linha */
+.pm-filters { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; }
+.pm-filters > div { min-width: 10rem; }
+.pm-filters > .pm-wide { flex: 1 1 18rem; max-width: 40rem; }
+.pm-filters > .pm-buttons { display: flex; flex-wrap: wrap; gap: .25rem; min-width: 0; }
+.pm-filters .select2-selection { min-height: 2.5rem; }
+.pm-short { max-width: 8rem; }
+
+/* Indicadores */
+.pm-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; }
+.pm-tile { padding: 1rem; }
+.pm-tile h2 { margin: 0; font-size: .8125rem; line-height: 1.5; font-weight: 500; color: var(--pm-muted); }
+.pm-value { margin: .25rem 0; font-size: 2rem; font-weight: 600; line-height: 1.2; }
+.pm-hero .pm-value { margin-top: 0; font-size: 3rem; line-height: 1.1; }
+.pm-note { margin: auto 0 0; font-size: .8125rem; color: var(--pm-muted); }
+
+.pm-meter { position: relative; height: 8px; margin: .25rem 0 .5rem; border-radius: 4px; background: var(--pm-track); }
+.pm-meter i { display: block; height: 100%; border-radius: 4px; background: var(--pm-blue); }
+.pm-meter.is-below { background: var(--pm-track-below); }
+.pm-meter.is-below i { background: var(--pm-red); }
+.pm-meter b { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: currentcolor; }
+
+/* Gráficos */
+.pm-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 1rem; }
+.pm-chart { margin: 0; padding: 1rem 1.25rem; }
+/* Legenda de uma ou duas linhas: os dois gráficos continuam alinhados. */
+.pm-chart figcaption { flex: 1 0 auto; }
+.pm-chart h2 { margin: 0 0 .5rem; font-size: 1rem; font-weight: 600; }
+.pm-legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: 0; padding: 0; list-style: none; font-size: .8125rem; color: var(--pm-muted); }
+.pm-legend i { display: inline-block; width: 10px; height: 10px; margin-right: .375rem; border-radius: 2px; background: var(--c); }
+
+.pm-plot { position: relative; height: 15rem; margin: 1.25rem 0 .5rem; padding: 0 0 1.5rem 2.5rem; }
+.pm-grid { position: absolute; inset: 0 0 1.5rem 2.5rem; }
+.pm-grid span { position: absolute; right: 100%; width: 2.5rem; padding-right: .5rem; font-size: .75rem; line-height: 1; text-align: right; color: var(--pm-muted); font-variant-numeric: tabular-nums; transform: translateY(50%); }
+.pm-grid span::after { content: ""; position: absolute; top: 50%; left: 100%; width: 100cqw; height: 1px; background: var(--pm-line); }
+.pm-plot { container-type: inline-size; overflow: clip; overflow-clip-margin: 1rem; }
+
+.pm-columns { position: relative; display: flex; height: 100%; }
+.pm-column { position: relative; display: flex; flex: 1 1 0; gap: 2px; align-items: flex-end; justify-content: center; min-width: 0; height: 100%; border-radius: 4px; outline-offset: 2px; }
+.pm-column:hover, .pm-column:focus-visible { background: color-mix(in srgb, currentcolor 6%, transparent); }
+.pm-column i { width: 40%; max-width: 24px; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--c); }
+.is-stacked .pm-column { flex-direction: column-reverse; gap: 0; align-items: center; justify-content: flex-start; }
+/* A borda na cor do fundo separa as partes sem mudar a altura da pilha. */
+.is-stacked .pm-column i { width: 60%; min-height: 4px; border-radius: 0; border-bottom: 2px solid var(--pm-surface); background-clip: padding-box; }
+.is-stacked .pm-column i.is-first { border-bottom: 0; min-height: 2px; }
+.is-stacked .pm-column i.is-last { border-radius: 4px 4px 0 0; }
+.pm-column span { position: absolute; top: 100%; left: 50%; padding-top: .5rem; font-size: .75rem; line-height: 1; white-space: nowrap; color: var(--pm-muted); transform: translateX(-50%); }
+
+/* Em tela estreita com muitas colunas, um rótulo sim, outro não. */
+@container (max-width: 30rem) {
+    .pm-columns:has(> :nth-child(9)) .pm-column:nth-child(even) span { display: none; }
+}
+
+.pm-chart details, .pm-help { font-size: .8125rem; color: var(--pm-muted); }
+.pm summary { cursor: pointer; }
+.pm-help ul { margin: .5rem 0 0; padding-left: 1.25rem; }
+
+.pm-tip { position: fixed; z-index: 2000; max-width: 18rem; padding: .5rem .75rem; border-radius: 6px; font-size: .8125rem; color: #fff; background: #1f2430; box-shadow: 0 4px 16px rgb(0 0 0 / 25%); pointer-events: none; }
+.pm-tip p { margin: 0 0 .25rem; }
+.pm-tip div { display: flex; gap: .5rem; align-items: center; }
+.pm-tip div i { width: 12px; height: 3px; border-radius: 2px; background: var(--c); }
+.pm-tip strong { min-width: 1.5rem; text-align: right; }
+
+/* Tabela */
+.pm-numbers td, .pm-numbers th { font-variant-numeric: tabular-nums; }
+.pm-numbers :is(td, th):not(:first-child) { text-align: right; }
+.pm-numbers thead th { text-transform: none; letter-spacing: 0; font-size: .8125rem; vertical-align: bottom; }
+.pm-numbers th button { padding: 0; border: 0; font: inherit; color: inherit; background: none; }
+.pm-numbers th button i { margin-left: .25rem; opacity: .4; }
+.pm-numbers th[aria-sort] button i { opacity: 1; }
+.pm-adherence { min-width: 8rem; }
+.pm-adherence .pm-meter { height: 4px; margin: .375rem 0 0; }
+.pm-legend-head .pm-legend { flex-wrap: nowrap; justify-content: flex-start; }
+.pm-split { display: flex; gap: 2px; min-width: 9rem; height: 8px; border-radius: 4px; overflow: hidden; }
+.pm-split i { flex: 1 1 0; min-width: 2px; background: var(--c); }

@@ -1,0 +1,136 @@
+{# Peças usadas no painel e na página do equipamento. #}
+
+{% macro assets() %}
+    {% set version = constant('PLUGIN_PAINELMANUTENCAO_VERSION') %}
+    <link rel="stylesheet" href="{{ path('/plugins/painelmanutencao/panel.css') }}?v={{ version }}">
+    <script src="{{ path('/plugins/painelmanutencao/panel.js') }}?v={{ version }}" defer></script>
+{% endmacro %}
+
+{% macro n(count, one, many) %}{{ count|formatted_integer }} {{ count == 1 ? one : many }}{% endmacro %}
+
+{% macro period_fields(period, presets) %}
+    <div>
+        <label class="form-label" for="pm-periodo">Período</label>
+        <select id="pm-periodo" name="periodo" class="form-select" data-pm-period>
+            {% for key, label in presets %}<option value="{{ key }}" {{ key == period.preset ? 'selected' }}>{{ label }}</option>{% endfor %}
+        </select>
+    </div>
+    <div data-pm-custom {{ period.preset == 'livre' ? '' : 'hidden' }}>
+        <label class="form-label" for="pm-de">De</label>
+        <input type="date" id="pm-de" name="de" class="form-control" value="{{ period.from|date('Y-m-d') }}">
+    </div>
+    <div data-pm-custom {{ period.preset == 'livre' ? '' : 'hidden' }}>
+        <label class="form-label" for="pm-ate">Até</label>
+        <input type="date" id="pm-ate" name="ate" class="form-control" value="{{ period.to|date('Y-m-d') }}">
+    </div>
+{% endmacro %}
+
+{% macro meter(adherence, goal) %}
+    <div class="pm-meter {{ adherence < goal ? 'is-below' }}" aria-hidden="true">
+        <i style="width: {{ adherence }}%"></i><b style="left: {{ goal }}%"></b>
+    </div>
+{% endmacro %}
+
+{% macro tiles(report) %}
+    {% import _self as parts %}
+    {% set t = report.total %}
+    {% set goal = report.goal %}
+    <section class="pm-tiles" aria-label="Indicadores do período">
+        <div class="card pm-tile pm-hero">
+            <h2>Aderência</h2>
+            {% if t.adherence is null %}
+                <p class="pm-value">–</p>
+                <p class="pm-note">Nenhuma preventiva executada ou vencida no período.</p>
+            {% else %}
+                <p class="pm-value">{{ t.adherence }}%</p>
+                {{ parts.meter(t.adherence, goal) }}
+                <p class="pm-note">
+                    {% if t.adherence >= goal %}<i class="ti ti-circle-check pm-good"></i> Na meta de {{ goal }}%.{% else %}<i class="ti ti-alert-triangle pm-bad"></i> Abaixo da meta de {{ goal }}%.{% endif %}
+                    No prazo: {{ t.count('on_time')|formatted_integer }} de {{ t.due|formatted_integer }}.
+                </p>
+            {% endif %}
+        </div>
+        <div class="card pm-tile">
+            <h2>Planejadas</h2>
+            <p class="pm-value">{{ t.planned|formatted_integer }}</p>
+            <p class="pm-note">{{ t.waiting ? t.waiting|formatted_integer ~ ' ainda no prazo ou ' ~ (t.waiting == 1 ? 'agendada' : 'agendadas') : 'preventivas do período' }}</p>
+        </div>
+        <div class="card pm-tile">
+            <h2>Executadas</h2>
+            <p class="pm-value">{{ t.executed|formatted_integer }}</p>
+            <p class="pm-note">{{ t.count('on_time')|formatted_integer }} no prazo, {{ t.count('late')|formatted_integer }} fora do prazo</p>
+        </div>
+        <div class="card pm-tile">
+            <h2>Não executadas/violadas</h2>
+            <p class="pm-value">{{ t.violated|formatted_integer }}</p>
+            <p class="pm-note">{{ parts.n(t.count('missed'), 'não executada', 'não executadas') }}, {{ t.count('late')|formatted_integer }} fora do prazo</p>
+        </div>
+        <div class="card pm-tile">
+            <h2>Corretivas</h2>
+            <p class="pm-value">{{ t.corrective|formatted_integer }}</p>
+            <p class="pm-note">{{ parts.n(t.count('corrective_done'), 'solucionada', 'solucionadas') }}, {{ t.count('corrective_open')|formatted_integer }} em aberto</p>
+        </div>
+    </section>
+{% endmacro %}
+
+{#
+    series: lista de {key, label, value(tally)} já resolvida por coluna em `values`.
+    stacked: empilha as séries; senão, uma ao lado da outra.
+#}
+{% macro chart(title, series, columns, scale, skip, stacked) %}
+    <figure class="card pm-chart">
+        <figcaption>
+            <h2>{{ title }}</h2>
+            <ul class="pm-legend">{% for s in series %}<li><i class="pm-{{ s.key }}"></i>{{ s.label }}</li>{% endfor %}</ul>
+        </figcaption>
+        <div class="pm-plot">
+            <div class="pm-grid" aria-hidden="true">
+                {% for tick in scale.ticks %}<span style="bottom: {{ 100 * tick / scale.top }}%">{{ tick|formatted_integer }}</span>{% endfor %}
+            </div>
+            <div class="pm-columns {{ stacked ? 'is-stacked' }}">
+                {% for column in columns %}
+                    {% set text = [] %}
+                    {% for s in series %}{% set text = text|merge([s.label ~ ': ' ~ column['values'][s.key]]) %}{% endfor %}
+                    <div class="pm-column" tabindex="0" role="img" aria-label="{{ column.title }}. {{ text|join('. ') }}" data-title="{{ column.title }}">
+                        {% for s in series %}
+                            {% set value = column['values'][s.key] %}
+                            <i class="pm-{{ s.key }}" data-label="{{ s.label }}" data-value="{{ value }}" style="height: {{ 100 * value / scale.top }}%" {{ value ? '' : 'hidden' }}></i>
+                        {% endfor %}
+                        <span {{ loop.index0 is divisible by(skip) ? '' : 'hidden' }}>{{ column.label }}</span>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+        <details>
+            <summary>Ver em tabela</summary>
+            <div class="table-responsive">
+                <table class="table table-sm pm-numbers">
+                    <thead><tr><th>Período</th>{% for s in series %}<th>{{ s.label }}</th>{% endfor %}</tr></thead>
+                    <tbody>{% for column in columns %}<tr><td>{{ column.title }}</td>{% for s in series %}<td>{{ column['values'][s.key]|formatted_integer }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+                </table>
+            </div>
+        </details>
+    </figure>
+{% endmacro %}
+
+{% macro charts(report, period) %}
+    {% import _self as parts %}
+    {% set chart = report.chart %}
+    {% set columns = [] %}
+    {% for c in chart.columns %}
+        {% set columns = columns|merge([{title: c.title, label: c.label, values: {
+            on_time: c.tally.count('on_time'), late: c.tally.count('late'), missed: c.tally.count('missed'), waiting: c.tally.waiting,
+            preventive: c.tally.planned, corrective: c.tally.corrective,
+        }}]) %}
+    {% endfor %}
+    {% set each = period.byMonth ? 'mês' : 'semana' %}
+    <section class="pm-charts">
+        {{ parts.chart('Situação das preventivas, por ' ~ each, [
+            {key: 'on_time', label: 'Executadas no prazo'}, {key: 'late', label: 'Fora do prazo'},
+            {key: 'missed', label: 'Não executadas'}, {key: 'waiting', label: 'Em aberto ou agendadas'},
+        ], columns, chart.status, chart.skip, true) }}
+        {{ parts.chart('Preventivas planejadas e corretivas, por ' ~ each, [
+            {key: 'preventive', label: 'Preventivas'}, {key: 'corrective', label: 'Corretivas'},
+        ], columns, chart.versus, chart.skip, false) }}
+    </section>
+{% endmacro %}

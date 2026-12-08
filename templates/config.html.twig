@@ -1,0 +1,131 @@
+{% extends "layout/page_without_tabs.html.twig" %}
+{% import '@painelmanutencao/parts.html.twig' as parts %}
+
+{% set title = 'Painel de Manutenção: configuração' %}
+{% set menu = ['config', 'plugin'] %}
+
+{% block content_title %}{{ title }}{% endblock %}
+
+{% block content_body %}
+    {% set save = path('/plugins/painelmanutencao/config/salvar') %}
+    {{ parts.assets() }}
+    <div class="pm">
+        <div><a href="{{ path('/plugins/painelmanutencao/') }}" class="btn btn-ghost-secondary"><i class="ti ti-arrow-left me-1"></i>Abrir o painel</a></div>
+
+        <section class="card">
+            <div class="card-header"><h2 class="card-title">1. Regras gerais</h2></div>
+            <form method="post" action="{{ save }}" class="card-body">
+                <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}">
+                <div class="pm-filters mb-3">
+                    <div>
+                        <label class="form-label" for="pm-tolerance">Tolerância, em dias</label>
+                        <input type="number" id="pm-tolerance" name="tolerance" class="form-control" min="0" max="{{ max }}" required value="{{ rules.tolerance }}">
+                    </div>
+                    <div>
+                        <label class="form-label" for="pm-goal">Meta de aderência, em %</label>
+                        <input type="number" id="pm-goal" name="goal" class="form-control" min="0" max="100" required value="{{ rules.goal }}">
+                    </div>
+                    <div>
+                        <label class="form-label" for="pm-period">Período ao abrir o painel</label>
+                        <select id="pm-period" name="period" class="form-select">
+                            {% for key, label in presets %}<option value="{{ key }}" {{ key == rules.period ? 'selected' }}>{{ label }}</option>{% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <label class="form-check">
+                    <input type="checkbox" name="only_incidents" value="1" class="form-check-input" {{ rules.onlyIncidents ? 'checked' }}>
+                    <span class="form-check-label">Contar só incidentes como corretiva, sem as requisições</span>
+                </label>
+                <label class="form-check">
+                    <input type="checkbox" name="with_unlinked" value="1" class="form-check-input" {{ rules.withUnlinked ? 'checked' }}>
+                    <span class="form-check-label">Somar também os chamados sem equipamento vinculado</span>
+                </label>
+                <button type="submit" name="action" value="general" class="btn btn-primary">Salvar</button>
+                <p class="mt-3 mb-0 text-secondary">A tolerância conta a partir da data planejada e só vale para preventiva sem "tempo para solução" no chamado.</p>
+            </form>
+        </section>
+
+        <section class="card">
+            <div class="card-header"><h2 class="card-title">2. Por tipo de equipamento</h2></div>
+            {% if types is empty %}
+                <div class="card-body text-secondary">Os tipos aparecem aqui quando houver equipamento vinculado a um chamado ou a um recorrente.</div>
+            {% else %}
+                <form method="post" action="{{ save }}">
+                    <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}">
+                    <div class="table-responsive">
+                        <table class="table card-table table-vcenter">
+                            <thead><tr><th>Tipo</th><th>Mostrar</th><th>Tolerância, em dias</th><th>Meta, em %</th></tr></thead>
+                            <tbody>
+                                {% for itemtype, label in types %}
+                                    {% set own = rules.own(itemtype) %}
+                                    {% set field = 'types[' ~ loop.index0 ~ ']' %}
+                                    <tr>
+                                        <td>{{ label }}<input type="hidden" name="{{ field }}[itemtype]" value="{{ itemtype }}"></td>
+                                        <td><input type="checkbox" class="form-check-input" name="{{ field }}[visible]" value="1" aria-label="Mostrar {{ label }}" {{ rules.isVisible(itemtype) ? 'checked' }}></td>
+                                        <td><input type="number" class="form-control pm-short" name="{{ field }}[tolerance]" min="0" max="{{ max }}" aria-label="Tolerância de {{ label }}" value="{{ own ? own.tolerance }}" placeholder="{{ rules.tolerance }}"></td>
+                                        <td><input type="number" class="form-control pm-short" name="{{ field }}[goal]" min="0" max="100" aria-label="Meta de {{ label }}" value="{{ own ? own.goal }}" placeholder="{{ rules.goal }}"></td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="card-body">
+                        <button type="submit" name="action" value="types" class="btn btn-primary">Salvar</button>
+                        <p class="mt-3 mb-0 text-secondary">Campo vazio segue a regra geral. Para acompanhar só alguns equipamentos de um tipo, desmarque o tipo e mostre cada um abaixo.</p>
+                    </div>
+                </form>
+            {% endif %}
+        </section>
+
+        <section class="card">
+            <div class="card-header"><h2 class="card-title">3. Por equipamento</h2></div>
+            {% if equipments is not empty %}
+                <div class="table-responsive">
+                    <table class="table card-table table-vcenter">
+                        <thead><tr><th>Equipamento</th><th>No painel</th><th>Tolerância</th><th>Meta</th><th class="w-1"></th></tr></thead>
+                        <tbody>
+                            {% for key, equipment in equipments %}
+                                {% set own = rules.own(equipment.itemtype, equipment.items_id) %}
+                                <tr>
+                                    <td><a href="{{ path('/plugins/painelmanutencao/equipamento') }}?{{ {item: key}|url_encode }}#regras">{{ equipment.name }}</a><div class="small text-secondary">{{ equipment.type }}</div></td>
+                                    <td>{{ own.is_visible is null ? 'Como o tipo' : (own.is_visible ? 'Mostrar' : 'Ocultar') }}</td>
+                                    <td>{{ own.tolerance is null ? 'Como o tipo' : own.tolerance ~ (own.tolerance == 1 ? ' dia' : ' dias') }}</td>
+                                    <td>{{ own.goal is null ? 'Como o tipo' : own.goal ~ '%' }}</td>
+                                    <td>
+                                        <form method="post" action="{{ save }}">
+                                            <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}">
+                                            <input type="hidden" name="item" value="{{ key }}">
+                                            <button type="submit" name="action" value="remove" class="btn btn-sm btn-ghost-secondary"><i class="ti ti-trash me-1"></i>Remover</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% endif %}
+            <form method="post" action="{{ save }}" class="card-body">
+                <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}">
+                <div class="pm-filters">
+                    <div class="pm-wide">
+                        <label class="form-label">Equipamento</label>
+                        {{ call('Dropdown::showSelectItemFromItemtypes', [{itemtypes: selectable, checkright: true, display: false, width: '100%'}])|raw }}
+                    </div>
+                    <div>
+                        <label class="form-label" for="pm-e-visible">No painel</label>
+                        <select id="pm-e-visible" name="visible" class="form-select"><option value="">Como o tipo</option><option value="1">Mostrar</option><option value="0">Ocultar</option></select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="pm-e-tolerance">Tolerância, em dias</label>
+                        <input type="number" id="pm-e-tolerance" name="tolerance" class="form-control" min="0" max="{{ max }}" placeholder="Como o tipo">
+                    </div>
+                    <div>
+                        <label class="form-label" for="pm-e-goal">Meta, em %</label>
+                        <input type="number" id="pm-e-goal" name="goal" class="form-control" min="0" max="100" placeholder="Como o tipo">
+                    </div>
+                    <div class="pm-buttons"><button type="submit" name="action" value="equipment" class="btn btn-primary">Salvar regra</button></div>
+                </div>
+            </form>
+        </section>
+    </div>
+{% endblock %}
